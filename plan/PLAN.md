@@ -112,3 +112,11 @@ Result, 28 December 2026, 22:12 UTC:
 - Repeats of the neighbour test on four more runs: 1.0, 0.9, 3.3 and 2.1 percent for T + 1 <= 4. H9 held on all four, including two runs on the processor type on which the first run failed.
 - H10 failed again in most cells with T = 1 or 2 and held in others. With T > c pinning was slower in every cell.
 - llama.cpp's own thread pool (`pool` barrier): H1 held (3.9 and 4.8 percent median) with a 90th percentile of 7.1 and 10.6 percent, so the second part of H1 failed on one run. H12 missed in 2 of 100 cells (by 3.1 and 3.3 points).
+
+Result, 28 December 2026, 23:55 UTC, remaining Pi sets:
+
+- H5 held for uneven work (one thread has twice the work): four spinning threads are charged 1.60 times the CPU time of one thread per step, sleeping threads 1.01 times. For decode sleeping did not lower the charge (162 against 157 ms per token).
+- H6 held: in prefill the charge per token grows by 7 percent from one thread to four, and four threads at c = 2 lose 5 percent (57 percent in decode).
+- H1 held for prefill, the Q8_0 file and Llama-3.2-1B. In the synthetic program it held for all variants except memory reading (`t64`), which ran faster than predicted (90th percentile 10.8 percent spinning, 14.7 sleeping; the sleeping variant's median is 7.1).
+- Traces on the Pi: the charge stays below 1 / (1 - share of CPU time with part of the team stopped) in all 16 settings.
+- No data: the 1.5B model was killed for lack of memory once locked, and is left out. The first ONNX Runtime sets failed because the module was missing for root, and are run again unchanged.

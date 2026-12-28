@@ -65,7 +65,7 @@ def timeline(out, tar):
 
 def ceiling(out, TR):
     f, a = ax1(2.3); x = np.linspace(0, 92, 200); a.plot(x, 1 / (1 - x / 100), color=SOFT, lw=.9); a.text(75, 6.3, 'all of that\ntime wasted', color=SOFT, ha='right', fontsize=7.5)
-    for g, col, m, l in (('EPYC|Xeon', A, 'D', 'x86 servers'), ('Neo', O, '^', 'Arm servers')):
+    for g, col, m, l in (('EPYC|Xeon', A, 'D', 'x86 servers'), ('Neo', O, '^', 'Arm servers'), ('Pi', B, 'o', 'Raspberry Pi 5')):
         s = [v for k, v in TR.items() if re.search(g, k[0])]; a.scatter([v['stopped'] for v in s], [v['E_ratio'] for v in s], s=20, c=col, marker=m, edgecolors='white', linewidths=.4, label=l, zorder=3)
     a.set(xlabel='CPU time spent while part of the team was stopped (%)', ylabel='CPU time per token,\nrelative to no limit', ylim=(0, 11), xlim=(-2, 95)); a.legend(loc='upper left', handletextpad=.2); save(f, out, 'ceiling')
 

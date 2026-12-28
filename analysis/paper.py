@@ -28,8 +28,11 @@ def h1(group, where, prog, f, mode='d', main=True):
 P = DATA + '/pi/'; pi = 'Pi 5'
 GRID = h1('pi', pi, 'Qwen2.5-0.5B Q4\\_K\\_M', P + 'grid_q4km.jsonl')
 h1('pi', pi, 'Qwen2.5-0.5B Q4\\_0', P + 'grid_q40.jsonl')
-for n, l in (('grid_llama1b', 'Llama-3.2-1B Q4\\_0'), ('grid_15b', 'Qwen2.5-1.5B Q4\\_0'), ('grid_q80', 'Qwen2.5-0.5B Q8\\_0')):
+for n, l in (('grid_q80', 'Qwen2.5-0.5B Q8\\_0'), ('grid_llama1b', 'Llama-3.2-1B Q4\\_0')):
     if os.path.exists(P + n + '.jsonl') and open(P + n + '.jsonl').read().rstrip().split('\n')[-1].startswith('# end'): h1('pi', pi, l, P + n + '.jsonl')
+for n in ('spin', 'nospin'):   # ONNX Runtime: one row per network and way of waiting
+    if os.path.exists(P + f'ort_{n}.done'):
+        for m, l in (('m0', 'MobileNetV2'), ('m1', 'ResNet-50')): h1('pi', pi, l + (', threads sleep' if n == 'nospin' else ', threads spin'), P + f'ort_{n}.jsonl', m)
 RUNS = {}
 for d in sorted(glob.glob(DATA + '/server/5*')):
     i = os.path.basename(d)
@@ -57,6 +60,19 @@ num('FreeN', len(free), '%d'); num('FreeMed', np.median(free), '%.0f'); num('Fre
 cu = [r['unlimited'][f'd|{T}']['R0'] * r['unlimited'][f'd|{T}']['E0'] / T for r in [GRID] + list(RUNS.values()) for T in range(1, 5) if f'd|{T}' in r['unlimited']]
 RES['cores_used_over_T'] = [min(cu), max(cu)]
 
+# ---------- 1b. prefill (H6), waiting awake or asleep (H5), memory-bound synthetic work
+pf = score(P + 'prefill_q4km.jsonl', 'p'); up = pf['unlimited']; q = {(x['T'], x['c']): x for x in pf['cells']}
+num('PreMed', pf['H1']['median']); num('PreWorst', pf['H1']['worst']); num('PreE', 100 * (up['p|4']['E0'] / up['p|1']['E0'] - 1), '%.0f'); num('PreLoss', 100 * (1 - q[(4, 2.)]['R'] / q[(2, 2.)]['R']), '%.0f')
+FJ = {(n, m): score(P + f + '.jsonl', m) for n, f in (('Spin', 'fj'), ('Sleep', 'fj_gomp0')) for m in ('n2000', 'c2000', 'i2000', 't64', 'c100')}
+for n in ('Spin', 'Sleep'):
+    r = FJ[(n, 'i2000')]; q = {(x['T'], x['c']): x for x in r['cells']}
+    num('Uneven' + n, r['unlimited']['i2000|4']['E0'] / r['unlimited']['i2000|1']['E0'], '%.2f'); num('UnevenR' + n, 100 * (q[(4, 2.)]['R'] / q[(2, 2.)]['R'] - 1), '%.0f')
+at = lambda n: next(x['R'] for x in FJ[(n, 'i2000')]['cells'] if (x['T'], x['c']) == (4, 2.)); num('UnevenGain', 100 * (at('Sleep') / at('Spin') - 1), '%.0f')
+RES['fj'] = {' '.join(k): [v['H1']['median'], v['H1']['p90'], v['H1']['worst']] for k, v in FJ.items()}
+num('ArithHi', max(v['H1']['median'] for k, v in FJ.items() if k[1] != 't64')); num('ArithWorst', max(v['H1']['worst'] for k, v in FJ.items() if k[1] != 't64')); num('ArithFast', max(x['err'] for (n, m), v in FJ.items() if m != 't64' for x in v['cells'] if x['c'] < x['T'])); num('StreamLo', min(FJ[(n, 't64')]['H1']['median'] for n in ('Spin', 'Sleep'))); num('StreamHi', max(FJ[(n, 't64')]['H1']['median'] for n in ('Spin', 'Sleep'))); num('StreamFast', max(x['err'] for n in ('Spin', 'Sleep') for x in FJ[(n, 't64')]['cells'] if x['c'] < x['T']), '%.0f')
+W = {n: score(P + f + '_q4km.jsonl') for n, f in (('Yield', 'gomp0'), ('Active', 'active'))}
+num('DecodeSleepE', 1e3 * W['Yield']['unlimited']['d|4']['E0'], '%.0f'); num('DecodeSpinE', 1e3 * W['Active']['unlimited']['d|4']['E0'], '%.0f'); num('ActiveOneE', W['Active']['unlimited']['d|1']['E0'] / GRID['unlimited']['d|1']['E0'])
+
 # ---------- 2. threads (H2) on the Pi: speeds at c = 2 and measured against predicted loss
 u = GRID['unlimited']; g = {(x['T'], x['c']): x for x in GRID['cells'] if defaults(x)}
 for T, w in zip((1, 2, 3, 4), ('One', 'Two', 'Three', 'Four')): num('PiFree' + w, u[f'd|{T}']['R0']); num('PiE' + w, 1e3 * u[f'd|{T}']['E0'], '%.0f')
@@ -81,7 +97,7 @@ num('EqN', len(eq), '%d'); num('EqMed', np.median([x['err'] for x in eq])); num(
 def tune(group, where, f, reg=True):
     for x in under(score(f)): TU.append((group, where, reg, x))
 tune('Pi', pi, P + 'tune_q4km.jsonl')
-if os.path.exists(P + 'tune_q40.jsonl'): tune('Pi', pi + ' ', P + 'tune_q40.jsonl', False)
+tune('Pi', pi + ' ', P + 'tune_q40.jsonl', False)
 for i in sorted(MACH):
     for f in glob.glob(f'{DATA}/server/{i}/*_tune_qb_*.jsonl'): tune('Arm' if 'Neo' in MACH[i][0] else 'x86', i, f, MACH[i][1] == 4 and '_omp_' in f)
 X = np.array([t[3]['T'] * t[3]['slice'] / (t[3]['c'] * t[3]['period']) for t in TU]); L = np.array([-t[3]['err'] for t in TU]); B = np.array([loss_bound(t[3]) for t in TU]); reg = np.array([t[2] for t in TU])
@@ -156,6 +172,11 @@ for i in sorted(MACH):
         if k[1] == 'max': continue
         e0 = st.median(x[1] for x in g[(k[0], 'max', 100000, 5000)]); m = [st.median(c) for c in zip(*v)]
         TR[(MACH[i][0], i, k[0], int(k[1]) / k[2], k[2], k[3])] = dict(stopped=m[0], E_ratio=m[1] / e0, D=m[2])
+for f in ('trace_q4km', 'trace_q40'):
+    cells = [json.loads(l) for l in open(P + f + '/cells.jsonl')]; s = {l.split()[0]: float(l.split('|')[1].split()[1]) for l in open(P + f + '/summary.txt') if l.startswith('trace')}; g = defaultdict(list)
+    for d in cells: g[(d['T'], d['quota'], d['period'], d['slice'])].append((s[d['id']], d['usage'] / d['n'], d['usage'] / d['wall'] * d['period'] / (int(d['quota']) if d['quota'] != 'max' else 1e12)))
+    for k, v in g.items():
+        if k[1] != 'max': e0 = st.median(x[1] for x in g[(k[0], 'max', 100000, 5000)]); m = [st.median(c) for c in zip(*v)]; TR[(pi, f, k[0], int(k[1]) / k[2], k[2], k[3])] = dict(stopped=m[0], E_ratio=m[1] / e0, D=m[2])
 RES['traces'] = {' '.join(map(str, k)): v for k, v in TR.items()}
 def tr(i, P_, s): return next(v for k, v in TR.items() if k[1] == i and k[2] == 4 and k[3] == 2 and k[4:] == (P_, s))
 amd = next(k[1] for k in TR if 'EPYC' in k[0])
