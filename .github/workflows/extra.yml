@@ -38,6 +38,12 @@ jobs:
             sudo NEIGH="$HOME/ql/fj n 1 max 100000 0 5000 t256 100000" bash scripts/run_qb.sh $X $M /tmp/c.txt out_${P}_neigh_s${S}_$I.jsonl ${{ inputs.barrier }}
             for c in 0 0-1 0-2; do sudo CPUSET=$c bash scripts/run_qb.sh $X $M /tmp/f.txt out_${P}_cpuset${c}_s${S}_$I.jsonl ${{ inputs.barrier }}; done; done
           for f in out_*.jsonl; do echo "== $f"; python3 scripts/analyze.py $f; grep '#' $f | tail -3; done
+      - name: Traces
+        if: contains(inputs.what, 'trace')
+        run: |
+          python3 scripts/cells.py trace 3 ${{ inputs.seed }} $(nproc) /tmp/t.txt; D=out_trace_s${{ inputs.seed }}_${{ github.run_id }}
+          sudo bash scripts/trace.sh ~/ql/qb ~/ql/m.gguf /tmp/t.txt $D ${{ inputs.barrier }}
+          sudo chown -R $USER $D; python3 scripts/trace_an.py $D | tee $D/summary.txt; tar cf $D.jsonl.tar $D
       - name: Containers
         if: contains(inputs.what, 'docker')
         run: |

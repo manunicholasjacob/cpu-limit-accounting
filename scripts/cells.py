@@ -18,7 +18,10 @@ def burst():
     return [row(T, C0, P, int(f * C0 * P), 5000) for T in TT for P in (20000, 100000) for f in (0, .5, 1)] + [row(T, None) for T in TT]
 def small():
     return [row(T, c) for T in Ts for c in (0.5, 1, 2, 3) if c <= T] + [row(T, None) for T in Ts]
-cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small, 'free': lambda: [row(T, None) for T in Ts]}[kind]()
+def trace():
+    N = Ts[-1]; S5 = [(100000, 1000), (100000, 5000), (100000, 20000), (20000, 5000), (20000, 20000), (5000, 5000)]
+    return [row(N, None), row(N, .5)] + ([row(3, None), row(3, .5)] if ncpu > 2 else []) + [row(N, C0, P, 0, s) for P, s in S5]
+cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small, 'trace': trace, 'free': lambda: [row(T, None) for T in Ts]}[kind]()
 cells = [r[:5] + (m,) + r[6:] for m in MODES for r in cells] if kind != 'prefill' else cells
 with open(out, 'w', newline='\n') as f:
     for b in range(blocks):

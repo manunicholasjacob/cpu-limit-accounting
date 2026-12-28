@@ -11,8 +11,8 @@ for l in open(D + '/cells.jsonl'):
         m = pat.search(x)
         if not m: continue
         t = float(m[2])
-        if m[3].startswith('qb_'): ev.append((t, -1, int(m[4])))
-        if m[6].startswith('qb_'): ev.append((t, 1, int(m[7])))
+        if m[3].startswith('qb'): ev.append((t, -1, int(m[4])))
+        if m[6].startswith('qb'): ev.append((t, 1, int(m[7])))
     ev.sort(); 
     if not ev: continue
     end = ev[-1][0]; lo = end - d['wall']   # the measured window ends just before exit
@@ -22,11 +22,11 @@ for l in open(D + '/cells.jsonl'):
         if s == 1: on[p] = t
         elif p in on: busy[p] = busy.get(p, 0) + max(0, t - max(on.pop(p), lo))
     team = set(sorted(busy, key=busy.get)[-T:]); run = set(); last = None; full = lone = 0.; offs = []; ons = []; spans = []
-    g_off = None; g_on = None
+    g_off = None; g_on = None; at = {}
     for t, s, p in ev:
         if p not in team: continue
         if last is not None and t > lo:
-            dt = t - max(last, lo); n = len(run)
+            dt = t - max(last, lo); n = len(run); at[n] = at.get(n, 0) + dt
             if n == T: full += n * dt
             elif n: lone += n * dt
         last = t; before = len(run); run.add(p) if s == 1 else run.discard(p); n = len(run)
@@ -36,4 +36,4 @@ for l in open(D + '/cells.jsonl'):
             if before == 0 and n == 1: g_on = t
             if n == T and g_on: ons.append(t - g_on); g_on = None
     f = lone / max(1e-9, full + lone); md = lambda L: sorted(L)[len(L)//2] * 1e3 if L else float('nan')
-    print(d['id'], T, c, d['period'], d['slice'], '| %.2f %5.1f %.2f | %.2f | %.2f | n=%d/%d' % (full + lone, 100 * f, 1 / max(1e-9, 1 - f), md(offs), md(ons), len(offs), len(ons)))
+    print(d['id'], T, c, d['period'], d['slice'], '| %.2f %5.1f %.2f | %.2f | %.2f | n=%d/%d' % (full + lone, 100 * f, 1 / max(1e-9, 1 - f), md(offs), md(ons), len(offs), len(ons)), '| share of time with n running:', ' '.join('%d:%.2f' % (n, at[n] / sum(at.values())) for n in sorted(at)))
