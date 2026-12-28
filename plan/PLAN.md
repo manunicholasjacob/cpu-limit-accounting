@@ -47,4 +47,9 @@ Medians over blocks. Intervals by resampling blocks (10,000 draws). H1 error is 
 
 ## Changes after the pilot
 
-None yet.
+28 December 2026, after a pilot of one block per set on the Pi and two blocks on an Arm cloud machine:
+
+- The pilot error was within 3 percent for most cells, so H1 is tightened: median absolute error at most 5 percent and 90th percentile at most 10 percent.
+- The pilot showed cells in which the group received less CPU time than its limit allowed. Speed is therefore split into two measured factors, R(T, c) = D x c / E, where D is the share of the limit delivered. H3 is restated on D: D falls below 0.95 when slice x T is of the order of one period's quota, and E stays within 10 percent of E0.
+- Added: a fork-join test program with even, uneven and memory-bound work, and ONNX Runtime with and without spinning.
+- Pilot data are not used in the analysis.

@@ -1,6 +1,7 @@
 """Write randomised, blocked cell lists. usage: cells.py <set> <blocks> <seed> <ncpu> <out>"""
 import random, sys
 kind, blocks, seed, ncpu, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+MODES = sys.argv[6].split(',') if len(sys.argv) > 6 else ['d']   # e.g. d | p | m0,m1 | c100,i1000,t64
 R = random.Random(seed); S = 2.5
 def row(T, c, P=100000, b=0, s=5000, mode='d', secs=S):
     q = 'max' if c is None else str(int(round(c * P)))
@@ -17,6 +18,7 @@ def burst():
 def small():
     return [row(T, c) for T in Ts for c in (1, 2, 3) if c <= T] + [row(T, None) for T in Ts]
 cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small}[kind]()
+cells = [r[:5] + (m,) + r[6:] for m in MODES for r in cells] if kind != 'prefill' else cells
 with open(out, 'w', newline='\n') as f:
     for b in range(blocks):
         L = list(cells); R.shuffle(L)
