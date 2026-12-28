@@ -104,3 +104,11 @@ Seventh change, 28 December 2026, 21:57 UTC, after the laptop sets (`grid`, `tun
 
 - H1 failed on the laptop: median absolute error 53 percent. H12 failed there as expected. H7 held: CPU time per unit of work roughly doubles under a limit even in the program without a barrier (median shortfall 48 percent), and barrier work adds more only in some cells.
 - H13, new. The rise is the laptop's response to pauses and not a cost of the limit itself. `src/duty.cpp` uses no limit: T independent threads work for part of each period and then sleep together. On the laptop the CPU time per step rises by at least 20 percent (median over the 100 ms cells with T >= 3 and at most 50 ms of work). On the servers it stays within 5 percent. One noisy trial on the laptop, with a file copy running, was seen before this was written and is not used.
+
+Result, 28 December 2026, 22:12 UTC:
+
+- H13 held. After pauses, with no limit, the laptop needs 1.89 times the CPU time per step (median of the 12 registered cells, 8 repetitions). On four server runs the ratio is 1.001 to 1.006.
+- Repeats of the container test on four more server runs: llama-bench 1.7, 2.3, 2.2 and 10.2 percent median error, ResNet-50 2.9, 4.0, 4.9 and 3.9 percent. H8 failed for llama-bench on one Xeon 6975P-C run (10.2 percent).
+- Repeats of the neighbour test on four more runs: 1.0, 0.9, 3.3 and 2.1 percent for T + 1 <= 4. H9 held on all four, including two runs on the processor type on which the first run failed.
+- H10 failed again in most cells with T = 1 or 2 and held in others. With T > c pinning was slower in every cell.
+- llama.cpp's own thread pool (`pool` barrier): H1 held (3.9 and 4.8 percent median) with a 90th percentile of 7.1 and 10.6 percent, so the second part of H1 failed on one run. H12 missed in 2 of 100 cells (by 3.1 and 3.3 points).
