@@ -53,3 +53,8 @@ Medians over blocks. Intervals by resampling blocks (10,000 draws). H1 error is 
 - The pilot showed cells in which the group received less CPU time than its limit allowed. Speed is therefore split into two measured factors, R(T, c) = D x c / E, where D is the share of the limit delivered. H3 is restated on D: D falls below 0.95 when slice x T is of the order of one period's quota, and E stays within 10 percent of E0.
 - Added: a fork-join test program with even, uneven and memory-bound work, and ONNX Runtime with and without spinning.
 - Pilot data are not used in the analysis.
+
+Second change, 28 December 2026, 20:08 UTC, before any run used in the analysis:
+
+- Some pilot cells on the Pi stopped for 2 to 6 seconds without throttling while a file was being copied to the board. The tool now locks the model in memory and records major page faults. Three partial starts of the Pi queue (20:03 to 20:08 UTC) were stopped for this change and are kept but not used.
+- On x86 the pilot missed by up to a factor of two because CPU time per token rose under the limit. H7 is added: the rise has a part that appears without any waiting between threads (measured with a fork-join program whose barrier is removed) and a part that needs the barrier. Where the machine offers cycle counters, cycles per CPU-second are reported.
