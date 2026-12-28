@@ -1,0 +1,40 @@
+name: cells
+on:
+  workflow_dispatch:
+    inputs:
+      set: {default: grid}
+      blocks: {default: "3"}
+      seed: {default: "1"}
+      runner: {default: ubuntu-24.04}
+      barrier: {default: omp}
+jobs:
+  run:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: |
+          uname -r; nproc; lscpu | head -30; free -m; stat -fc %T /sys/fs/cgroup; cat /sys/fs/cgroup/cgroup.controllers; cat /proc/sys/kernel/sched_cfs_bandwidth_slice_us
+      - uses: actions/cache@v4
+        id: c
+        with: {path: "~/ql", key: "ql-b10752-${{ inputs.runner }}-${{ inputs.barrier }}-${{ hashFiles('src/qb.cpp') }}"}
+      - name: Build
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/ql && git clone -q --depth 1 -b b10752 https://github.com/ggml-org/llama.cpp /tmp/l
+          O=ON; [ ${{ inputs.barrier }} = pool ] && O=OFF
+          cmake -S /tmp/l -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=$O -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF > /dev/null
+          cmake --build /tmp/b -j $(nproc) --target llama > /dev/null
+          g++ -O2 -std=c++17 -I/tmp/l/include -I/tmp/l/ggml/include src/qb.cpp -o ~/ql/qb -Wl,--start-group $(find /tmp/b -name '*.a') -Wl,--end-group -fopenmp -lpthread -ldl -lm
+          curl -sL -o ~/ql/m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_0.gguf
+          sha256sum ~/ql/m.gguf
+      - name: Run
+        run: |
+          python3 scripts/cells.py ${{ inputs.set }} ${{ inputs.blocks }} ${{ inputs.seed }} $(nproc) /tmp/cells.txt
+          O=out_${{ inputs.runner }}_${{ inputs.barrier }}_${{ inputs.set }}_s${{ inputs.seed }}.jsonl
+          sudo bash scripts/run_qb.sh ~/ql/qb ~/ql/m.gguf /tmp/cells.txt $O ${{ inputs.barrier }}
+          cat $O.err | head; python3 scripts/analyze.py $O
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "out-${{ github.run_id }}", path: "out_*.jsonl*"}

@@ -1,0 +1,50 @@
+# A CPU limit bills for waiting: study plan
+
+Written 28 December 2026, before the first pilot run. Changes after the pilot are listed at the end with dates.
+
+## Question
+
+When a Linux CPU limit (cgroup v2 `cpu.max`, Kubernetes `limits.cpu`) binds a barrier-synchronised program, how fast does the program run, and can that be known without running it under the limit?
+
+## Accounting
+
+Under a binding limit of c cores, the group consumes c CPU-seconds per second. Speed is therefore
+
+    R(T, c) = c / E(T, c)
+
+where E is CPU-seconds charged per token. This much is an identity. The empirical claim is that E barely changes when the limit binds, so the value measured without a limit, E0(T), can be used instead:
+
+    R(T, c) = min( R0(T), c / E0(T) )
+
+E0 includes time threads spend spinning at barriers and stalled on memory, because the scheduler charges both. For a program whose speed has stopped rising with threads, E0 grows with T, so extra threads lose speed under the limit even though they are harmless without it.
+
+## Hypotheses
+
+- H1 (prediction). On each machine and model, over all cells with c < T at the kernel defaults (period 100 ms, slice 5 ms, no burst), the median absolute error of the prediction is at most 10 percent.
+- H2 (threads). Among T >= c, speed under the limit is highest at the smallest such T, and the loss from extra threads equals 1 - E0(c)/E0(T) to within 10 percentage points.
+- H3 (stranding). Error grows as the period shrinks relative to slice x T: at c = 2, T = 4, speed relative to prediction is lower at period 5 or 10 ms than at 100 ms, and a smaller slice reduces the gap.
+- H4 (T = c). With T = c the limit should not bind on average, yet any throttling at T = c is counted and its cost reported.
+- H5 (waiting policy). Making waiting threads sleep instead of spin lowers E0 only where threads wait long enough for sleep to pay. Direction is not predicted for decode; for a deliberately unbalanced program it should help.
+- H6 (prefill). Prefill is compute-bound, so E0 is nearly flat in T and extra threads cost much less under a limit than in decode.
+
+Any hypothesis that fails is reported as failed.
+
+## Design
+
+One process loads the model once and changes the limit of its own cgroup between cells, so model load, page cache and placement are shared by all cells. Cells are shuffled within blocks. Every block holds every cell once. Each cell discards 0.4 s, then measures for at least 2.5 s (25 default periods) and at least 12 tokens. CPU time comes from the cgroup's `cpu.stat`. Every token's time is kept.
+
+Unlimited cells used for the prediction come from the same blocks as the limited cells.
+
+Sets: `grid` (T x c), `prefill` (same in prefill), `tune` (period x slice at c = 2), `burst` (burst at c = 2), `small` (reduced grid for further models and waiting policies).
+
+Machines: Raspberry Pi 5 (Cortex-A76, Linux 6.12); laptop (i7-12700H, WSL2, Linux 6.18, which throttles tasks on return to user space); cloud virtual machines, x86 and Arm, if root and cgroup control are available.
+
+Programs: llama.cpp b10752 with OpenMP barriers and with its own thread pool; at least three model families; a second engine.
+
+## Analysis
+
+Medians over blocks. Intervals by resampling blocks (10,000 draws). H1 error is computed per cell on medians, then summarised per machine and model. No cell is dropped; a run is repeated in full if the board reports undervoltage or thermal throttling, and the discarded run is kept and mentioned.
+
+## Changes after the pilot
+
+None yet.
