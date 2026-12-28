@@ -91,3 +91,11 @@ Sixth change, 28 December 2026, 20:59 UTC, after the first four 4-CPU server run
 Result, 28 December 2026, 21:03 UTC, Pi `tune` set (Q4_K_M file): H12 held (0 of 40 cells). H11 (a) and (b) held, with a median shortfall below zero for x <= 0.1 and of 26 percent for x >= 1. H11 (c) failed: the rank correlation is 0.29. Between x = 0.1 and 1 the Pi runs a little faster than predicted (median 2.6 percent), so the shortfall does not rise steadily with x.
 
 Result, 28 December 2026, 21:12 UTC, `long` set on four more server runs (two EPYC 9V74, two Neoverse-N2): 0 of 24 cells miss H12's 3-point margin, but 2 of 24 lie more than 1 point below the lower side (2.8 and 1.9 points), so the statement registered with the sixth change failed. A short window is not the whole explanation. The CPU time per token without a limit differs by 1 to 16 percent between blocks of one server run, and every miss is in a cell where the formula allows a loss of 2 percent or less, so a small drift is enough to cross the line. The paper reports the bound together with this spread.
+
+Result, 28 December 2026, 21:13 UTC, containers, neighbour and pinning, one run per machine:
+
+- H8 held. Median absolute error with `docker run --cpus`: llama-bench 3.8 percent (Xeon 8573C) and 2.6 percent (Neoverse-N2), ResNet-50 in PyTorch 5.4 and 4.2 percent. Worst cell 9.9 percent.
+- H9 held on Neoverse-V3 (3.3 percent) and failed on Xeon 6975P-C (9.9 percent) for T + 1 <= 4. On both, the prediction from runs without the neighbour was off by more (15 and 20 percent).
+- H10 failed. With T = c, pinning was 1 to 6 percent slower than the limit on both machines. With T > c it was slower by up to 63 percent.
+- With 4 threads and the neighbour on 4 CPUs, speed fell by 87 and 99 percent whether or not there was a limit, because the threads spin for a team member that has lost its CPU.
+- Repeats on further machines are run with new seeds, unchanged.
