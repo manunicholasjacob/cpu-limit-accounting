@@ -2,8 +2,7 @@ name: cells
 on:
   workflow_dispatch:
     inputs:
-      set: {default: grid}
-      blocks: {default: "3"}
+      jobs: {default: "grid:10:d:qb tune:5:d:qb small:4:n2000,c2000,c100,i2000:fj"}
       seed: {default: "1"}
       runner: {default: ubuntu-24.04}
       barrier: {default: omp}
@@ -31,10 +30,13 @@ jobs:
           sha256sum ~/ql/m.gguf
       - name: Run
         run: |
-          python3 scripts/cells.py ${{ inputs.set }} ${{ inputs.blocks }} ${{ inputs.seed }} $(nproc) /tmp/cells.txt
-          O=out_${{ inputs.runner }}_${{ inputs.barrier }}_${{ inputs.set }}_s${{ inputs.seed }}.jsonl
-          sudo bash scripts/run_qb.sh ~/ql/qb ~/ql/m.gguf /tmp/cells.txt $O ${{ inputs.barrier }}
-          cat $O.err | head; python3 scripts/analyze.py $O
+          g++ -O2 -ffast-math -march=native -fopenmp src/fj.cpp -o ~/ql/fj
+          for j in ${{ inputs.jobs }}; do IFS=: read S B M P <<< "$j"
+            N=${{ inputs.runner }}_${{ inputs.barrier }}_${S}_${P}_s${{ inputs.seed }}_${{ github.run_id }}
+            python3 scripts/cells.py $S $B ${{ inputs.seed }} $(nproc) /tmp/c.txt $M
+            sudo bash scripts/run_qb.sh ~/ql/$P ~/ql/m.gguf /tmp/c.txt out_$N.jsonl ${{ inputs.barrier }}
+            head -3 out_$N.jsonl.err; python3 scripts/analyze.py out_$N.jsonl; done
+          (uname -r; lscpu; cat /proc/meminfo | head -3) > out_machine_${{ github.run_id }}.jsonl.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "out-${{ github.run_id }}", path: "out_*.jsonl*"}

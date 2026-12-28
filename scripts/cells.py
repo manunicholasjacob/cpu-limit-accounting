@@ -10,13 +10,14 @@ Ts = [1, 2] if ncpu == 2 else [1, 2, 3, 4] if ncpu == 4 else [1, 2, 3, 4, 6, 8]
 def grid(mode):
     cs = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4] if ncpu <= 4 else [1, 1.5, 2, 3, 4, 6, 8]
     return [row(T, c, mode=mode) for T in Ts for c in cs if c <= T] + [row(T, None, mode=mode) for T in Ts for _ in (0, 1)]
+C0, TT = (2, (2, 3, 4)) if ncpu > 2 else (1, (1, 2))   # limit and team sizes of the settings tests
 def tune():
-    r = [row(T, 2, P, 0, s) for T in (2, 3, 4) for P in (5000, 10000, 20000, 50000, 100000, 200000, 500000) for s in (1000, 5000, 20000) if s <= 2 * P]
-    return r + [row(T, None) for T in (2, 3, 4)]
+    r = [row(T, C0, P, 0, s) for T in TT for P in (5000, 10000, 20000, 50000, 100000, 200000, 500000) for s in (1000, 5000, 20000) if s <= C0 * P]
+    return r + [row(T, None) for T in TT]
 def burst():
-    return [row(T, 2, P, int(f * 2 * P), 5000) for T in (2, 3, 4) for P in (20000, 100000) for f in (0, .5, 1)] + [row(T, None) for T in (2, 3, 4)]
+    return [row(T, C0, P, int(f * C0 * P), 5000) for T in TT for P in (20000, 100000) for f in (0, .5, 1)] + [row(T, None) for T in TT]
 def small():
-    return [row(T, c) for T in Ts for c in (1, 2, 3) if c <= T] + [row(T, None) for T in Ts]
+    return [row(T, c) for T in Ts for c in (0.5, 1, 2, 3) if c <= T] + [row(T, None) for T in Ts]
 cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small}[kind]()
 cells = [r[:5] + (m,) + r[6:] for m in MODES for r in cells] if kind != 'prefill' else cells
 with open(out, 'w', newline='\n') as f:

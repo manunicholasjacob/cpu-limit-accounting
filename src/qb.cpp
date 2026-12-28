@@ -13,6 +13,7 @@
 #include <iostream>
 #include <sstream>
 #include <unistd.h>
+#include "pmu.h"
 static double now(){ timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec+t.tv_nsec*1e-9; }
 static double cpu(){ timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t); return t.tv_sec+t.tv_nsec*1e-9; }
 static std::string CG;
@@ -23,7 +24,7 @@ static long rd(const char*p){ std::ifstream f(p); long v=-1; f>>v; return v; }
 int main(int argc,char**argv){
   const char*model=argv[1]; CG=argc>2?argv[2]:""; const bool tp=argc>3&&!strcmp(argv[3],"pool"); const int poll=argc>4?atoi(argv[4]):50;
   llama_log_set([](ggml_log_level,const char*,void*){},nullptr);
-  llama_backend_init();
+  Pmu pm; pm.open(); double ha[3],hz[3]; llama_backend_init();
   auto mp=llama_model_default_params(); mp.n_gpu_layers=0;
   llama_model*m=llama_model_load_from_file(model,mp); if(!m){fprintf(stderr,"load failed\n");return 1;}
   auto cp=llama_context_default_params(); cp.n_ctx=512; cp.n_batch=128; cp.n_ubatch=128; cp.n_threads=1; cp.n_threads_batch=1;
@@ -43,10 +44,10 @@ int main(int argc,char**argv){
     if(tp&&poolT!=T){ auto p=ggml_threadpool_params_default(T); p.poll=poll; auto*np=ggml_threadpool_new(&p); llama_attach_threadpool(c,np,np); if(pool)ggml_threadpool_free(pool); pool=np; poolT=T; }
     llama_set_n_threads(c,T,T);
     double w=now(); int k=0; do{ mode=="p"?pre():dec(); k++; }while(now()-w<0.4||k<2);
-    St a=stat_(); double c0=cpu(),t0=now(),t1=t0; std::vector<double> lat; 
+    St a=stat_(); pm.read(ha); double c0=cpu(),t0=now(),t1=t0; std::vector<double> lat; 
     do{ mode=="p"?pre():dec(); double t=now(); lat.push_back((t-t1)*1e3); t1=t; }while(t1-t0<secs||(int)lat.size()<(mode=="p"?2:12));
-    double c1=cpu(); St z=stat_();
-    printf("{\"id\":\"%s\",\"T\":%d,\"quota\":\"%s\",\"period\":%ld,\"burst\":%ld,\"slice\":%ld,\"mode\":\"%s\",\"n\":%zu,\"wall\":%.6f,\"cpu\":%.6f,\"usage\":%.6f,\"periods\":%lld,\"throttled\":%lld,\"throttled_s\":%.6f,\"bursts\":%lld,\"temp\":%ld,\"khz\":%ld,\"lat\":[",id.c_str(),T,q.c_str(),P,b,s,mode.c_str(),lat.size()*(mode=="p"?128:1),t1-t0,c1-c0,(z.usage-a.usage)*1e-6,z.per-a.per,z.thr-a.thr,(z.thrus-a.thrus)*1e-6,z.nb-a.nb,rd("/sys/class/thermal/thermal_zone0/temp"),rd("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"));
+    double c1=cpu(); St z=stat_(); pm.read(hz);
+    printf("{\"id\":\"%s\",\"T\":%d,\"quota\":\"%s\",\"period\":%ld,\"burst\":%ld,\"slice\":%ld,\"mode\":\"%s\",\"n\":%zu,\"wall\":%.6f,\"cpu\":%.6f,\"usage\":%.6f,\"periods\":%lld,\"throttled\":%lld,\"throttled_s\":%.6f,\"bursts\":%lld,\"temp\":%ld,\"khz\":%ld,\"cyc\":%.0f,\"ins\":%.0f,\"ref\":%.0f,\"lat\":[",id.c_str(),T,q.c_str(),P,b,s,mode.c_str(),lat.size()*(mode=="p"?128:1),t1-t0,c1-c0,(z.usage-a.usage)*1e-6,z.per-a.per,z.thr-a.thr,(z.thrus-a.thrus)*1e-6,z.nb-a.nb,rd("/sys/class/thermal/thermal_zone0/temp"),rd("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"),hz[0]-ha[0],hz[1]-ha[1],hz[2]-ha[2]);
     for(size_t i=0;i<lat.size();i++)printf("%s%.3f",i?",":"",lat[i]); printf("]}\n");
   }
   if(!CG.empty()){ put(CG+"/cpu.max.burst","0"); put(CG+"/cpu.max","max 100000"); put("/proc/sys/kernel/sched_cfs_bandwidth_slice_us","5000"); }

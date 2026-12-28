@@ -1,6 +1,6 @@
 #!/bin/bash
 # Full Pi campaign, one job at a time. Run as root from ~/ql.
-cd /home/manu/ql; mkdir -p full; M=/home/manu/models; O=/home/manu/memwall/models
+cd /home/manu/ql; while [ ! -f pilot2.done ]; do sleep 5; done; mkdir -p full; M=/home/manu/models; O=/home/manu/memwall/models
 Q=$M/qwen2.5-0.5b-instruct
 job(){ # name set blocks seed modes binary model barrier poll
   [ -f full/$1.done ] && return; rm -f full/$1.jsonl full/$1.jsonl.err
@@ -15,8 +15,8 @@ job pool50_q4km small 8 16 d $N $Q-q4_k_m.gguf pool 50
 job pool0_q4km small 8 17 d $N $Q-q4_k_m.gguf pool 0
 export GOMP_SPINCOUNT=0; job gomp0_q4km small 8 18 d $B $Q-q4_k_m.gguf omp; unset GOMP_SPINCOUNT
 export OMP_WAIT_POLICY=active; job active_q4km small 8 19 d $B $Q-q4_k_m.gguf omp; unset OMP_WAIT_POLICY
-job fj small 6 20 c100,c2000,i100,i2000,t64 ./qb_fj_aarch64 none omp
-export GOMP_SPINCOUNT=0; job fj_gomp0 small 6 21 c100,c2000,i100,i2000,t64 ./qb_fj_aarch64 none omp; unset GOMP_SPINCOUNT
+job fj small 6 20 n2000,c100,c2000,i2000,t64 ./qb_fj_aarch64 none omp
+export GOMP_SPINCOUNT=0; job fj_gomp0 small 6 21 n2000,c100,c2000,i2000,t64 ./qb_fj_aarch64 none omp; unset GOMP_SPINCOUNT
 F=$O/mobilenetv2-12.onnx,$O/resnet50-v1-7.onnx
 job ort_spin small 6 22 m0,m1 ./ort_spin.sh $F omp
 job ort_nospin small 6 23 m0,m1 ./ort_nospin.sh $F omp
