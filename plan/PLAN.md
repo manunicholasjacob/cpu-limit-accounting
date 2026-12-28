@@ -99,3 +99,8 @@ Result, 28 December 2026, 21:13 UTC, containers, neighbour and pinning, one run 
 - H10 failed. With T = c, pinning was 1 to 6 percent slower than the limit on both machines. With T > c it was slower by up to 63 percent.
 - With 4 threads and the neighbour on 4 CPUs, speed fell by 87 and 99 percent whether or not there was a limit, because the threads spin for a team member that has lost its CPU.
 - Repeats on further machines are run with new seeds, unchanged.
+
+Seventh change, 28 December 2026, 21:57 UTC, after the laptop sets (`grid`, `tune`, `small` with c2000 and n2000) were scored:
+
+- H1 failed on the laptop: median absolute error 53 percent. H12 failed there as expected. H7 held: CPU time per unit of work roughly doubles under a limit even in the program without a barrier (median shortfall 48 percent), and barrier work adds more only in some cells.
+- H13, new. The rise is the laptop's response to pauses and not a cost of the limit itself. `src/duty.cpp` uses no limit: T independent threads work for part of each period and then sleep together. On the laptop the CPU time per step rises by at least 20 percent (median over the 100 ms cells with T >= 3 and at most 50 ms of work). On the servers it stays within 5 percent. One noisy trial on the laptop, with a file copy running, was seen before this was written and is not used.

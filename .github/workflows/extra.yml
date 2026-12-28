@@ -44,6 +44,10 @@ jobs:
           python3 scripts/cells.py trace 3 ${{ inputs.seed }} $(nproc) /tmp/t.txt; D=out_trace_s${{ inputs.seed }}_${{ github.run_id }}
           sudo bash scripts/trace.sh ~/ql/qb ~/ql/m.gguf /tmp/t.txt $D ${{ inputs.barrier }}
           sudo chown -R $USER $D; python3 scripts/trace_an.py $D | tee $D/summary.txt; tar cf $D.jsonl.tar $D
+      - name: Pauses without a limit
+        if: contains(inputs.what, 'duty')
+        run: |
+          g++ -O2 -std=c++17 -pthread src/duty.cpp -o /tmp/duty; /tmp/duty 6 ${{ inputs.seed }} > out_duty_s${{ inputs.seed }}_${{ github.run_id }}.jsonl; wc -l out_duty*
       - name: Containers
         if: contains(inputs.what, 'docker')
         run: |
