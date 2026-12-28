@@ -58,3 +58,11 @@ Second change, 28 December 2026, 20:08 UTC, before any run used in the analysis:
 
 - Some pilot cells on the Pi stopped for 2 to 6 seconds without throttling while a file was being copied to the board. The tool now locks the model in memory and records major page faults. Three partial starts of the Pi queue (20:03 to 20:08 UTC) were stopped for this change and are kept but not used.
 - On x86 the pilot missed by up to a factor of two because CPU time per token rose under the limit. H7 is added: the rise has a part that appears without any waiting between threads (measured with a fork-join program whose barrier is removed) and a part that needs the barrier. Where the machine offers cycle counters, cycles per CPU-second are reported.
+
+Third change, 28 December 2026, before any run described here and before any 4-CPU server data were read:
+
+- H8 (stock programs in containers). Unmodified llama-bench (release b10752) and a PyTorch ResNet-50, each started with `docker run --cpus=c`, follow the same prediction with a median absolute error of at most 10 percent. E0 comes from the container's own `cpu.stat` in runs without `--cpus`. Each program is also run with its default thread count, and that count is recorded.
+- H9 (neighbour). A second group that streams through memory raises E0. The prediction made from runs without the neighbour then overestimates speed. The prediction made from unlimited runs next to the neighbour keeps a median absolute error of at most 5 percent for T + 1 <= number of CPUs. Cells with T + 1 above the number of CPUs are reported separately, because the groups then share CPUs.
+- H10 (pinning). With T = c, a cpuset of c CPUs is at least as fast as a limit of c. With T > c, no direction is predicted.
+
+Sets added: `free` (thread counts without a limit, used inside a cpuset) and the container sets in `docker/`.

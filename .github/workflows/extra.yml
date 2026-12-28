@@ -1,0 +1,52 @@
+name: extra
+on:
+  workflow_dispatch:
+    inputs:
+      what: {default: "neigh"}
+      seed: {default: "1"}
+      runner: {default: ubuntu-24.04}
+      barrier: {default: omp}
+jobs:
+  run:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: |
+          uname -r; nproc; lscpu | head -30; free -m; stat -fc %T /sys/fs/cgroup; cat /sys/fs/cgroup/cgroup.controllers; cat /proc/sys/kernel/sched_cfs_bandwidth_slice_us
+      - uses: actions/cache@v4
+        id: c
+        with: {path: "~/ql", key: "ql-b10752-${{ inputs.runner }}-${{ inputs.barrier }}-${{ hashFiles('src/qb.cpp') }}"}
+      - name: Build
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/ql && git clone -q --depth 1 -b b10752 https://github.com/ggml-org/llama.cpp /tmp/l
+          O=ON; [ ${{ inputs.barrier }} = pool ] && O=OFF
+          cmake -S /tmp/l -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=$O -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF > /dev/null
+          cmake --build /tmp/b -j $(nproc) --target llama > /dev/null
+          g++ -O2 -std=c++17 -I/tmp/l/include -I/tmp/l/ggml/include src/qb.cpp -o ~/ql/qb -Wl,--start-group $(find /tmp/b -name '*.a') -Wl,--end-group -fopenmp -lpthread -ldl -lm
+          curl -sL -o ~/ql/m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_0.gguf
+          sha256sum ~/ql/m.gguf
+      - name: Neighbour and cpuset
+        if: contains(inputs.what, 'neigh')
+        run: |
+          g++ -O2 -ffast-math -march=native -fopenmp src/fj.cpp -o ~/ql/fj
+          P=${{ inputs.runner }}_${{ inputs.barrier }}; S=${{ inputs.seed }}; I=${{ github.run_id }}; X=~/ql/qb; M=~/ql/m.gguf
+          for r in 1 2 3; do python3 scripts/cells.py small 1 $S$r $(nproc) /tmp/c.txt; python3 scripts/cells.py free 2 $S$r $(nproc) /tmp/f.txt
+            sudo bash scripts/run_qb.sh $X $M /tmp/c.txt out_${P}_alone_s${S}_$I.jsonl ${{ inputs.barrier }}
+            sudo NEIGH="$HOME/ql/fj n 1 max 100000 0 5000 t256 100000" bash scripts/run_qb.sh $X $M /tmp/c.txt out_${P}_neigh_s${S}_$I.jsonl ${{ inputs.barrier }}
+            for c in 0 0-1 0-2; do sudo CPUSET=$c bash scripts/run_qb.sh $X $M /tmp/f.txt out_${P}_cpuset${c}_s${S}_$I.jsonl ${{ inputs.barrier }}; done; done
+          for f in out_*.jsonl; do echo "== $f"; python3 scripts/analyze.py $f; grep '#' $f | tail -3; done
+      - name: Containers
+        if: contains(inputs.what, 'docker')
+        run: |
+          L=x64; [ $(uname -m) = aarch64 ] && L=arm64
+          docker build -q --build-arg L=$L -t ql docker
+          python3 docker/run.py 5 ${{ inputs.seed }} ~/ql/m.gguf out_docker_s${{ inputs.seed }}_${{ github.run_id }}.jsonl
+          python3 docker/analyze.py out_docker_*.jsonl
+      - if: always()
+        run: (uname -r; lscpu; docker --version) > out_machine_${{ github.run_id }}.jsonl.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "out-${{ github.run_id }}", path: "out_*.jsonl*"}
