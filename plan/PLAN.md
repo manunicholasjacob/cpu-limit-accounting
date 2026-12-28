@@ -82,3 +82,8 @@ Fifth change, 28 December 2026, 20:50 UTC. Data seen and not seen: as in the fou
   The upper side assumes that the limit does not make the work itself cheaper.
 - H12, tested on the sets not seen: no cell with c < T (sets `grid`, `tune`, `small`) falls below the lower side by more than 3 percentage points of c / E0(T). On the data already seen (four servers, two Pi sets, 124 cells) the largest excess was 0.7 points.
 - The hybrid-core laptop is expected to break the bound, because the pilot showed that its CPU time per unit of work rises under a limit even without a barrier.
+
+Sixth change, 28 December 2026, 20:59 UTC, after the first four 4-CPU server runs (two AMD EPYC 9V74, two Neoverse-N2) were scored:
+
+- H1 and H11 held on all four. H12 as written failed: 2 of 384 cells lie more than 3 points below the lower side (by 3.3 and 4.8 points). Both have a 500 ms period, so a 2.5 s window holds only five periods and can start or end inside one. This result stands as reported.
+- Added: set `long`, the 500 ms cells of `tune` measured for 20 s. If the misses come from the short window, no `long` cell falls more than 1 point below the lower side.

@@ -21,7 +21,9 @@ def small():
 def trace():
     N = Ts[-1]; S5 = [(100000, 1000), (100000, 5000), (100000, 20000), (20000, 5000), (20000, 20000), (5000, 5000)]
     return [row(N, None), row(N, .5)] + ([row(3, None), row(3, .5)] if ncpu > 2 else []) + [row(N, C0, P, 0, s) for P, s in S5]
-cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small, 'trace': trace, 'free': lambda: [row(T, None) for T in Ts]}[kind]()
+def long():
+    return [row(T, C0, 500000, 0, s, secs=20.) for T in TT for s in (1000, 5000, 20000)] + [row(T, None, secs=5.) for T in TT for _ in (0, 1)]
+cells = {'grid': lambda: grid('d'), 'prefill': lambda: grid('p'), 'tune': tune, 'burst': burst, 'small': small, 'trace': trace, 'long': long, 'free': lambda: [row(T, None) for T in Ts]}[kind]()
 cells = [r[:5] + (m,) + r[6:] for m in MODES for r in cells] if kind != 'prefill' else cells
 with open(out, 'w', newline='\n') as f:
     for b in range(blocks):
