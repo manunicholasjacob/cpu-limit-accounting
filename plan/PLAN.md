@@ -66,3 +66,9 @@ Third change, 28 December 2026, before any run described here and before any 4-C
 - H10 (pinning). With T = c, a cpuset of c CPUs is at least as fast as a limit of c. With T > c, no direction is predicted.
 
 Sets added: `free` (thread counts without a limit, used inside a cpuset) and the container sets in `docker/`.
+
+Fourth change, 28 December 2026, 20:48 UTC. Data seen when written: the 2-CPU server runs (two AMD EPYC 7763, two Neoverse-N2; `grid`, `tune`, `small`), the Pi `grid` sets for two files and the Pi pilot. Not seen: any 4-CPU server run, the Pi `tune` set, any laptop run after the pilot.
+
+- On the 2-CPU servers the shortfall in the `tune` sets rises with x = T * slice / (c * period), the slice times the number of threads as a share of one period's quota. It was at most 3 percent for x <= 0.1 and 21 to 90 percent for x = 2. On AMD the lost speed appears as extra CPU time (one thread holds the last of the quota and spins for a throttled partner). On the Arm server it appears as undelivered quota.
+- H11, tested on the sets not seen: over `tune` cells with c < T, (a) the median shortfall is at most 3 percent for x <= 0.1, (b) it is at least 10 percent for x >= 1, and (c) the rank correlation of shortfall and x is at least 0.7 on every machine.
+- On the Pi several cells with small c ran up to 11 percent faster than predicted, with less CPU time per token than without a limit. No prediction is made about this. The traces will be used to check whether fewer threads run at the same time under the limit, which would lower contention for memory.
