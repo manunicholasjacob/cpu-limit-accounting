@@ -72,3 +72,13 @@ Fourth change, 28 December 2026, 20:48 UTC. Data seen when written: the 2-CPU se
 - On the 2-CPU servers the shortfall in the `tune` sets rises with x = T * slice / (c * period), the slice times the number of threads as a share of one period's quota. It was at most 3 percent for x <= 0.1 and 21 to 90 percent for x = 2. On AMD the lost speed appears as extra CPU time (one thread holds the last of the quota and spins for a throttled partner). On the Arm server it appears as undelivered quota.
 - H11, tested on the sets not seen: over `tune` cells with c < T, (a) the median shortfall is at most 3 percent for x <= 0.1, (b) it is at least 10 percent for x >= 1, and (c) the rank correlation of shortfall and x is at least 0.7 on every machine.
 - On the Pi several cells with small c ran up to 11 percent faster than predicted, with less CPU time per token than without a limit. No prediction is made about this. The traces will be used to check whether fewer threads run at the same time under the limit, which would lower contention for memory.
+
+Fifth change, 28 December 2026, 20:50 UTC. Data seen and not seen: as in the fourth change.
+
+- A worst case follows from how the kernel hands out quota. A CPU takes runtime from the group's pool one slice at a time. When the pool is empty, each of the other T - 1 CPUs can still hold up to one slice, and its thread spends that slice spinning at the barrier. At most (T - 1) * slice of each period's quota Q = c * period is lost this way, so
+
+      c / E0(T) * (1 - min(1, (T - 1) * slice / Q))  <=  R(T, c)  <=  c / E0(T)
+
+  The upper side assumes that the limit does not make the work itself cheaper.
+- H12, tested on the sets not seen: no cell with c < T (sets `grid`, `tune`, `small`) falls below the lower side by more than 3 percentage points of c / E0(T). On the data already seen (four servers, two Pi sets, 124 cells) the largest excess was 0.7 points.
+- The hybrid-core laptop is expected to break the bound, because the pilot showed that its CPU time per unit of work rises under a limit even without a barrier.
