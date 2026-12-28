@@ -87,3 +87,5 @@ Sixth change, 28 December 2026, 20:59 UTC, after the first four 4-CPU server run
 
 - H1 and H11 held on all four. H12 as written failed: 2 of 384 cells lie more than 3 points below the lower side (by 3.3 and 4.8 points). Both have a 500 ms period, so a 2.5 s window holds only five periods and can start or end inside one. This result stands as reported.
 - Added: set `long`, the 500 ms cells of `tune` measured for 20 s. If the misses come from the short window, no `long` cell falls more than 1 point below the lower side.
+
+Result, 28 December 2026, 21:03 UTC, Pi `tune` set (Q4_K_M file): H12 held (0 of 40 cells). H11 (a) and (b) held, with a median shortfall below zero for x <= 0.1 and of 26 percent for x >= 1. H11 (c) failed: the rank correlation is 0.29. Between x = 0.1 and 1 the Pi runs a little faster than predicted (median 2.6 percent), so the shortfall does not rise steadily with x.
