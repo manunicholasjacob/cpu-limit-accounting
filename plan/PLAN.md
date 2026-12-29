@@ -137,3 +137,9 @@ Ninth change, 29 December 2026, 00:26 UTC, after an independent recount of all n
 - Between sets on the Pi the CPU time per token of the same setting moved (Q4_0, four threads: 183 and 140 ms), and the sets with sleeping and spinning threads were run hours apart. New set `paired`: default, sleep, spin forever, OMP_WAIT_POLICY=active and the Q4_0 file, back to back in random order, ten rounds.
 - H16, new data. (a) With four threads and no limit, sleeping threads are charged at least 5 percent less per token than with the default. (b) For each variant, E0(4) of the ten rounds stays within 10 percent of its median. If (b) fails, one unlimited run is not enough and the paper has to say how many are.
 - The Pi also runs the sets of H14 (`pair`) and H15 (`spin`).
+
+Result, 29 December 2026, 00:59 UTC, H14 and H15 on four servers (Xeon 8573C, Xeon 8370C, two Neoverse-N2; CONFIG_HZ is 1000 there, so J is 1 ms):
+
+- H14 held: none of 48 cells falls more than 1 point below the lower side (largest 0.2), when the unlimited run comes right before the limited one. It would also have held without J, so these runs do not show that J is needed.
+- H15 held on all four. With 4 threads and 2 cores, sleeping threads are charged 0.95 to 1.01 times E0 and the loss is quota not received; threads that spin forever receive all of the quota and are charged up to 27 times E0, on Arm as on x86.
+- Not registered: sleeping also makes the loss much smaller. At 20/20 ms it is 6 to 13 percent against 47 to 69 percent with the default.
