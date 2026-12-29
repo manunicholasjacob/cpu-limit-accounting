@@ -36,7 +36,7 @@ for n in ('spin', 'nospin'):   # ONNX Runtime: one row per network and way of wa
 RUNS = {}
 for d in sorted(glob.glob(DATA + '/server/5*')):
     i = os.path.basename(d)
-    for f in glob.glob(d + '/*_omp_grid_qb_*.jsonl'): RUNS[i] = h1('server', '%s, %d CPUs' % MACH[i], 'Qwen2.5-0.5B Q4\\_K\\_M', f)
+    for f in glob.glob(d + '/*_omp_grid_qb_*.jsonl'): RUNS[i] = h1('server', '%s, %d CPUs' % MACH[i], 'Qwen2.5-0.5B Q4\\_0', f)
 for i in sorted(MACH):
     for f in glob.glob(f'{DATA}/server/{i}/*_pool_small_qb_*.jsonl'): h1('server', '%s, %d CPUs' % MACH[i], 'same, own thread pool', f)
 LAP = h1('laptop', 'Core i7-12700H, 20 CPUs', 'Qwen2.5-0.5B Q4\\_K\\_M', DATA + '/laptop/lap_grid.jsonl')

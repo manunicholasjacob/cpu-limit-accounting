@@ -38,6 +38,15 @@ jobs:
             sudo NEIGH="$HOME/ql/fj n 1 max 100000 0 5000 t256 100000" bash scripts/run_qb.sh $X $M /tmp/c.txt out_${P}_neigh_s${S}_$I.jsonl ${{ inputs.barrier }}
             for c in 0 0-1 0-2; do sudo CPUSET=$c bash scripts/run_qb.sh $X $M /tmp/f.txt out_${P}_cpuset${c}_s${S}_$I.jsonl ${{ inputs.barrier }}; done; done
           for f in out_*.jsonl; do echo "== $f"; python3 scripts/analyze.py $f; grep '#' $f | tail -3; done
+      - name: Spinning time and paired runs
+        if: contains(inputs.what, 'spin')
+        run: |
+          S=${{ inputs.seed }}; I=${{ github.run_id }}; X=~/ql/qb; M=~/ql/m.gguf
+          for r in 1 2 3 4 5 6; do python3 scripts/cells.py spin 1 $S$r $(nproc) /tmp/s.txt; python3 scripts/cells.py pair 1 $S$r $(nproc) /tmp/p.txt
+            sudo bash scripts/run_qb.sh $X $M /tmp/p.txt out_pair_s${S}_$I.jsonl
+            sudo bash scripts/run_qb.sh $X $M /tmp/s.txt out_spindefault_s${S}_$I.jsonl
+            for g in 0 infinite; do sudo GOMP_SPINCOUNT=$g bash scripts/run_qb.sh $X $M /tmp/s.txt out_spin${g}_s${S}_$I.jsonl; done; done
+          wc -l out_*.jsonl
       - name: Traces
         if: contains(inputs.what, 'trace')
         run: |
@@ -56,7 +65,7 @@ jobs:
           python3 docker/run.py 5 ${{ inputs.seed }} ~/ql/m.gguf out_docker_s${{ inputs.seed }}_${{ github.run_id }}.jsonl
           python3 docker/analyze.py out_docker_*.jsonl
       - if: always()
-        run: (uname -r; lscpu; docker --version) > out_machine_${{ github.run_id }}.jsonl.txt
+        run: (uname -r; lscpu; docker --version; grep -E '^CONFIG_HZ=' /boot/config-$(uname -r)) > out_machine_${{ github.run_id }}.jsonl.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "out-${{ github.run_id }}", path: "out_*.jsonl*"}

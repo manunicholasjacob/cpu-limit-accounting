@@ -122,3 +122,10 @@ Result, 28 December 2026, 23:55 UTC, remaining Pi sets:
 - No data: the 1.5B model was killed for lack of memory once locked, and is left out. The first ONNX Runtime sets failed because the module was missing for root, and are run again unchanged.
 
 Result, 29 December 2026, 00:25 UTC, ONNX Runtime on the Pi: H1 held for both networks with spinning and with sleeping threads (median error 1.4, 1.3, 2.7 and 0.8 percent, 90th percentile at most 8.4 percent). The largest miss is 25 percent (MobileNetV2, four spinning threads, half a core), inside the 30 percent that the worst case allows. With sleeping threads that setting is 4 percent faster than predicted.
+
+Eighth change, 29 December 2026, 00:24 UTC, after a referee-style review and a second look at the traces:
+
+- The kernel charges run time at timer ticks, so a thread can run past its slice by up to one tick J (4 ms at 250 Hz). The largest loss is therefore (T - 1) * (s + J) per period, not (T - 1) * s. Applied to the data already seen, this leaves 2 of 528 cells more than 3 points over (4 without J). It is a correction made after seeing the data.
+- H14, new data. Set `pair` runs an unlimited cell right before every limited one, so that E0 is as recent as possible. With this baseline, no cell falls more than 1 point below the lower side with s + J. If the misses came from drift on shared servers, this holds.
+- The traces show why the loss looks different on Arm and x86. On the Neoverse servers waiting threads go to sleep (state S) many times per period, and on EPYC they almost never do. libgomp spins for a fixed number of steps, and a step is much shorter on the Arm machines.
+- H15, new data. Only the spinning time decides the form of the loss. At period/slice 5/5, 10/20 and 20/20 ms with 4 threads and 2 cores: with GOMP_SPINCOUNT=0 the charge stays within 10 percent of E0 on every server, x86 included, and the loss is undelivered quota; with GOMP_SPINCOUNT=infinite at least 95 percent of the quota is delivered on every server, Arm included, and the loss is extra charge.
