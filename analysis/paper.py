@@ -10,13 +10,16 @@ def num(name, v, fmt='%.1f'):
     s = v if isinstance(v, str) else fmt % v; s = re.sub(r'^-(?=[\d.])', '$-$', s); assert re.fullmatch('[A-Za-z]+', name), name; assert name not in N, name; N[name] = s
 def one(pat):
     f = glob.glob(f'{DATA}/{pat}'); assert len(f) == 1, (pat, f); return f[0]
-def score(f, mode='d'): return S.score([d for d in S.load([f]) if d['mode'] == mode])
+def score(f, mode='d'):   # J: one timer tick, 1 ms on the servers (CONFIG_HZ=1000), 4 ms on the Pi and under WSL (250)
+    z = S.score([d for d in S.load([f]) if d['mode'] == mode])
+    for x in z['cells']: x['J'] = 1000 if '/server/' in f.replace('\\', '/') else 4000
+    return z
 MACH = {}
 for d in sorted(glob.glob(DATA + '/server/5*')):
     t = open(glob.glob(d + '/*machine*')[0]).read(); g = lambda k: re.search(k + r':\s*(.+)', t)[1].strip()
-    m = g('Model name'); MACH[os.path.basename(d)] = (m.replace(' 64-Core Processor', '').replace(' 80-Core Processor', '').replace('AMD ', '').replace('INTEL(R) XEON(R) PLATINUM', 'Xeon').replace('Intel(R) Xeon(R)', 'Xeon'), int(re.search(r'\nCPU\(s\):\s*(\d+)', t)[1]))
+    m = g('Model name'); MACH[os.path.basename(d)] = (m.replace(' 64-Core Processor', '').replace(' 80-Core Processor', '').replace('AMD ', '').replace('INTEL(R) XEON(R) PLATINUM', 'Xeon').replace('Intel(R) Xeon(R) Platinum', 'Xeon').replace('Intel(R) Xeon(R)', 'Xeon').replace(' CPU @ 2.80GHz', ''), int(re.search(r'\nCPU\(s\):\s*(\d+)', t)[1]))
 under = lambda r: [x for x in r['cells'] if x['c'] < x['T']]
-loss_bound = lambda x: 100 * min(1, (x['T'] - 1) * x['slice'] / (x['c'] * x['period']))
+loss_bound = lambda x: 100 * min(1, (x['T'] - 1) * (x['slice'] + x['J']) / (x['c'] * x['period']))
 defaults = lambda x: x['period'] == 100000 and x['slice'] == 5000 and x['burst'] == 0
 
 # ---------- 1. default settings (H1), one row per run
@@ -108,7 +111,7 @@ for i in sorted(MACH):
 X = np.array([t[3]['T'] * t[3]['slice'] / (t[3]['c'] * t[3]['period']) for t in TU]); L = np.array([-t[3]['err'] for t in TU]); B = np.array([loss_bound(t[3]) for t in TU]); reg = np.array([t[2] for t in TU])
 num('TuneN', len(TU), '%d'); num('TuneRuns', len({t[1] for t in TU}), '%d'); num('LossSmallX', np.median(L[X <= .1001])); num('LossBigX', np.median(L[X >= .999]), '%.0f'); num('LossMax', L.max(), '%.0f'); num('OverBoundTune', (L - B > 3).sum(), '%d'); num('OverBoundMax', (L - B).max())
 allc = [x for r in nl for x in r[4]] + [t[3] for t in TU]
-ex = np.array([-x['err'] - loss_bound(x) for x in allc]); num('BoundN', len(ex), '%d'); num('BoundMiss', (ex > 3).sum(), '%d'); num('BoundMissMax', ex.max()); num('BoundMissOne', (ex > 1).sum(), '%d'); num('AboveUpper', sum(x['err'] > 3 for x in allc), '%d')
+ex = np.array([-x['err'] - loss_bound(x) for x in allc]); num('BoundN', len(ex), '%d'); num('BoundMiss', (ex > 3).sum(), '%d'); num('BoundMissMax', ex.max()); num('BoundMissOne', (ex > 1).sum(), '%d'); num('BoundInform', sum(loss_bound(x) < 100 for x in allc), '%d'); num('AboveUpper', sum(x['err'] > 3 for x in allc), '%d')
 RES['bound_misses'] = [(x['T'], x['c'], x['period'], x['slice'], -x['err'], loss_bound(x)) for x in allc if -x['err'] - loss_bound(x) > 3]
 i4 = lambda s: [t[3] for t in TU if t[2] and s in MACH.get(t[1], (' ',))[0] and t[3]['T'] == 4 and t[3]['period'] == 5000 and t[3]['slice'] == 5000]
 for s, w in (('EPYC', 'Amd'), ('Neoverse', 'Arm')):
@@ -135,6 +138,36 @@ with open(OUT + '/tab_docker.tex', 'w', newline='\n') as f:
 num('DockerRuns', len(dk), '%d')
 for k, w in (('llama', 'Llama'), ('torch', 'Torch')): v = [np.median(np.abs(e[k])) for _, e in dk]; num('Docker%sLo' % w, min(v)); num('Docker%sHi' % w, max(v)); num('Docker%sWorst' % w, max(np.abs(e[k]).max() for _, e in dk))
 RES['default_threads'] = {str(k): sorted(set(v)) for k, v in DR.items()}
+
+# ---------- 6b. spinning time decides the form of the loss (H15), paired baseline (H14)
+SP = {}
+for i in sorted(MACH):
+    for w in ('spindefault', 'spin0', 'spininfinite'):
+        for f in glob.glob(f'{DATA}/server/{i}/out_{w}_s*.jsonl'): SP[(i, w)] = score(f)
+for w in ('default', 'sleep', 'forever'):
+    if os.path.exists(P + f'spin_{w}.jsonl'): SP[(pi, {'default': 'spindefault', 'sleep': 'spin0', 'forever': 'spininfinite'}[w])] = score(P + f'spin_{w}.jsonl')
+nm = {i: MACH[i][0] if i in MACH else i for i, _ in SP}; at = lambda i, w, p, s: next(x for x in SP[(i, w)]['cells'] if (x['T'], x['period'], x['slice']) == (4, p, s))
+with open(OUT + '/tab_spin.tex', 'w', newline='\n') as f:
+    for i in sorted(nm, key=lambda k: (nm[k] == pi, nm[k])):
+        f.write(nm[i])
+        for w in ('spindefault', 'spin0', 'spininfinite'): x = at(i, w, 20000, 20000); f.write(' & %.2f & %.2f & %.0f' % (x['E_ratio'], x['D'], max(0, -x['err'])))
+        f.write(' \\\\\n')
+sp = lambda w, ps: [at(i, w, *q) for i in nm for q in ps]; short = ((5000, 5000), (10000, 20000), (20000, 20000))
+z = sp('spin0', short); num('SleepELo', min(x['E_ratio'] for x in z), '%.2f'); num('SleepEHi', max(x['E_ratio'] for x in z), '%.2f')
+z = sp('spininfinite', short); num('ForeverDLo', 100 * min(x['D'] for x in z), '%.0f'); num('ForeverEHi', max(x['E_ratio'] for x in z), '%.0f')
+rel = lambda p, s: [at(i, 'spin0', p, s)['R'] / at(i, 'spindefault', p, s)['R'] for i in nm]
+for n, q in (('Def', (100000, 5000)), ('Long', (20000, 20000))): z = rel(*q); num('Sleep' + n + 'Lo', min(z), '%.2f'); num('Sleep' + n + 'Hi', max(z), '%.2f')
+z = [SP[(i, 'spin0')]['unlimited']['d|4']['R0'] / SP[(i, 'spindefault')]['unlimited']['d|4']['R0'] for i in nm]; num('SleepFreeLo', min(z), '%.2f'); num('SleepFreeHi', max(z), '%.2f')
+PR = []
+for f in [f for i in sorted(MACH) for f in glob.glob(f'{DATA}/server/{i}/out_pair_s*.jsonl')] + glob.glob(P + 'pair_q4km.jsonl'):
+    g = defaultdict(list); prev = None; J = 1000 if 'server' in f else 4000
+    for l in open(f):
+        if not l.startswith('{'): continue
+        d = json.loads(l)
+        if d['quota'] == 'max': prev = d; continue
+        assert prev and prev['T'] == d['T']; c = int(d['quota']) / d['period']; g[(d['T'], c, d['period'], d['slice'])].append(100 * (d['n'] / d['wall'] / min(prev['n'] / prev['wall'], c * prev['n'] / prev['usage']) - 1)); prev = None
+    for k, v in g.items(): PR.append(-st.median(v) - loss_bound(dict(T=k[0], c=k[1], period=k[2], slice=k[3], J=J)))
+num('PairN', len(PR), '%d'); num('PairMiss', sum(x > 1 for x in PR), '%d'); num('PairMax', max(PR)); num('PairRuns', len(PR) // 12, '%d')
 
 # ---------- 7. neighbour and pinning
 nb, pin, crowd = [], [], []

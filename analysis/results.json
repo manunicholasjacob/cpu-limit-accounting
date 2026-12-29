@@ -285,20 +285,12 @@
    0.0
   ],
   [
-   2,
-   1.0,
-   100000,
-   5000,
-   8.337064390712612,
-   5.0
-  ],
-  [
    3,
    1.0,
    100000,
    5000,
    16.67685711526322,
-   10.0
+   12.0
   ],
   [
    4,
@@ -306,7 +298,7 @@
    500000,
    1000,
    3.602802057336185,
-   0.3
+   0.6
   ],
   [
    4,
@@ -314,7 +306,7 @@
    500000,
    5000,
    6.310643329506938,
-   1.5
+   1.7999999999999998
   ],
   [
    4,
@@ -322,7 +314,7 @@
    500000,
    1000,
    3.6267810762268815,
-   0.3
+   0.6
   ]
  ],
  "default_threads": {
@@ -740,11 +732,12 @@
   "LossBigX": "61",
   "LossMax": "97",
   "OverBoundTune": "3",
-  "OverBoundMax": "4.8",
+  "OverBoundMax": "4.5",
   "BoundN": "700",
-  "BoundMiss": "7",
+  "BoundMiss": "6",
   "BoundMissMax": "7.0",
-  "BoundMissOne": "17",
+  "BoundMissOne": "12",
+  "BoundInform": "638",
   "AboveUpper": "45",
   "ShortAmdLoss": "78",
   "ShortAmdE": "5.4",
@@ -762,6 +755,20 @@
   "DockerTorchLo": "2.9",
   "DockerTorchHi": "5.4",
   "DockerTorchWorst": "12.1",
+  "SleepELo": "0.95",
+  "SleepEHi": "1.00",
+  "ForeverDLo": "100",
+  "ForeverEHi": "27",
+  "SleepDefLo": "0.70",
+  "SleepDefHi": "0.91",
+  "SleepLongLo": "1.13",
+  "SleepLongHi": "2.58",
+  "SleepFreeLo": "0.46",
+  "SleepFreeHi": "0.64",
+  "PairN": "48",
+  "PairMiss": "0",
+  "PairMax": "0.2",
+  "PairRuns": "4",
   "NeighRuns": "6",
   "NeighAloneLo": "3.4",
   "NeighAloneHi": "22.3",
