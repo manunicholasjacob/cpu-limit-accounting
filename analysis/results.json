@@ -267,6 +267,15 @@
    8.56417171962034
   ]
  ],
+ "advice": {
+  "n": 80.0,
+  "best_above": 0.0,
+  "best_below": 27.0,
+  "formula_worst": 0.0,
+  "formula_med": 0.0,
+  "ceil_worst": 41.5205453594237,
+  "ceil_over5": 26.0
+ },
  "bound_misses": [
   [
    1,
@@ -665,6 +674,7 @@
   "MedLo": "0.2",
   "MedHi": "11.3",
   "NMedOver": "2",
+  "NRowsPass": "23",
   "NRowsFail": "5",
   "NinetyHi": "17.2",
   "NinetyLo": "0.5",
@@ -722,6 +732,9 @@
   "HTwoServerMin": "6",
   "HTwoPiMax": "67",
   "HTwoSlowerCells": "30",
+  "AdviceN": "80",
+  "AdviceBelow": "27",
+  "AdviceCeil": "42",
   "EqN": "28",
   "EqMed": "$-$0.0",
   "EqWorstAbs": "1.3",

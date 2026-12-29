@@ -29,23 +29,23 @@ def h1(group, where, prog, f, mode='d', main=True):
     for x in c: SC.append((group, where, prog, main, x['pred'] / r['unlimited'][f"{mode}|{x['T']}"]['R0'], x['R'] / r['unlimited'][f"{mode}|{x['T']}"]['R0'], x))
     return r
 P = DATA + '/pi/'; pi = 'Pi 5'
-GRID = h1('pi', pi, 'Qwen2.5-0.5B Q4\\_K\\_M', P + 'grid_q4km.jsonl')
-h1('pi', pi, 'Qwen2.5-0.5B Q4\\_0', P + 'grid_q40.jsonl')
-for n, l in (('grid_q80', 'Qwen2.5-0.5B Q8\\_0'), ('grid_llama1b', 'Llama-3.2-1B Q4\\_0')):
+GRID = h1('pi', pi, 'Q4\\_K\\_M', P + 'grid_q4km.jsonl')
+h1('pi', pi, 'Q4\\_0', P + 'grid_q40.jsonl')
+for n, l in (('grid_q80', 'Q8\\_0'), ('grid_llama1b', 'Llama-3.2-1B Q4\\_0')):
     if os.path.exists(P + n + '.jsonl') and open(P + n + '.jsonl').read().rstrip().split('\n')[-1].startswith('# end'): h1('pi', pi, l, P + n + '.jsonl')
-for n, l in (('gomp0', 'threads sleep'), ('active', 'threads always spin'), ('pool50', 'own thread pool'), ('pool0', 'own pool, threads sleep')): h1('pi', pi, 'Qwen2.5-0.5B Q4\\_K\\_M, ' + l, P + n + '_q4km.jsonl')
+for n, l in (('gomp0', 'threads sleep'), ('active', 'threads always spin'), ('pool50', 'own thread pool'), ('pool0', 'own pool, threads sleep')): h1('pi', pi, 'Q4\\_K\\_M, ' + l, P + n + '_q4km.jsonl')
 for n in ('spin', 'nospin'):   # ONNX Runtime: one row per network and way of waiting
     if os.path.exists(P + f'ort_{n}.done'):
         for m, l in (('m0', 'MobileNetV2'), ('m1', 'ResNet-50')): h1('pi', pi, l + (', threads sleep' if n == 'nospin' else ', threads spin'), P + f'ort_{n}.jsonl', m)
 RUNS = {}
 for d in sorted(glob.glob(DATA + '/server/5*')):
     i = os.path.basename(d)
-    for f in glob.glob(d + '/*_omp_grid_qb_*.jsonl'): RUNS[i] = h1('server', '%s, %d CPUs' % MACH[i], 'Qwen2.5-0.5B Q4\\_0', f)
+    for f in glob.glob(d + '/*_omp_grid_qb_*.jsonl'): RUNS[i] = h1('server', '%s, %d CPUs' % MACH[i], 'Q4\\_0', f)
 for i in sorted(MACH):
-    for f in glob.glob(f'{DATA}/server/{i}/*_pool_small_qb_*.jsonl'): h1('server', '%s, %d CPUs' % MACH[i], 'same, own thread pool', f)
+    for f in glob.glob(f'{DATA}/server/{i}/*_pool_small_qb_*.jsonl'): h1('server', '%s, %d CPUs' % MACH[i], 'Q4\\_0, own thread pool', f)
 for i in sorted(MACH):   # the quiet half of the neighbour runs is a default-setting test of its own
-    for f in glob.glob(f'{DATA}/server/{i}/*_alone_s*.jsonl'): h1('server', '%s, %d CPUs' % MACH[i], 'Qwen2.5-0.5B Q4\\_0, second set', f)
-LAP = h1('laptop', 'Core i7-12700H, 20 CPUs', 'Qwen2.5-0.5B Q4\\_K\\_M', DATA + '/laptop/lap_grid.jsonl')
+    for f in glob.glob(f'{DATA}/server/{i}/*_alone_s*.jsonl'): h1('server', '%s, %d CPUs' % MACH[i], 'Q4\\_0, second set', f)
+LAP = h1('laptop', 'Core i7-12700H, 20 CPUs', 'Q4\\_K\\_M', DATA + '/laptop/lap_grid.jsonl')
 with open(OUT + '/tab_default.tex', 'w', newline='\n') as f:
     prev = None
     for g, w, p, h, c in rows:
@@ -54,7 +54,7 @@ with open(OUT + '/tab_default.tex', 'w', newline='\n') as f:
         f.write('%s & %s & %d & %d & %.1f [%.1f, %.1f] & %.1f & %.1f & %.2f & %.2f \\\\\n' % (w, p, h['blocks'], h['cells'], h['median'], *h['median_ci'], h['p90'], h['worst'], np.median([x['E_ratio'] for x in c]), min(x['D'] for x in c)))
 sv = [r for r in rows if r[0] == 'server']; pv = [r for r in rows if r[0] == 'pi']; nl = sv + pv
 num('NServerGrid', len(sv), '%d'); num('NPiGrid', len(pv), '%d')
-num('MedLo', min(r[3]['median'] for r in nl)); num('MedHi', max(r[3]['median'] for r in nl)); num('NMedOver', sum(r[3]['median'] > 5 for r in nl), '%d'); num('NRowsFail', sum(r[3]['median'] > 5 or r[3]['p90'] > 10 for r in nl), '%d'); num('NinetyHi', max(r[3]['p90'] for r in nl)); num('NinetyLo', min(r[3]['p90'] for r in nl)); num('WorstAll', max(r[3]['worst'] for r in nl))
+num('MedLo', min(r[3]['median'] for r in nl)); num('MedHi', max(r[3]['median'] for r in nl)); num('NMedOver', sum(r[3]['median'] > 5 for r in nl), '%d'); num('NRowsPass', sum(r[3]['median'] <= 5 and r[3]['p90'] <= 10 for r in nl), '%d'); num('NRowsFail', sum(r[3]['median'] > 5 or r[3]['p90'] > 10 for r in nl), '%d'); num('NinetyHi', max(r[3]['p90'] for r in nl)); num('NinetyLo', min(r[3]['p90'] for r in nl)); num('WorstAll', max(r[3]['worst'] for r in nl))
 num('WorstPi', max(x['err'] for r in pv for x in r[4])); num('NRowsOver', sum(r[3]['p90'] > 10 for r in nl), '%d'); num('NRows', len(nl), '%d')
 al = np.array([abs(x['err']) for r in nl for x in r[4]]); num('NCellsDefault', len(al), '%d'); num('MedAll', np.median(al)); num('WithinFive', 100 * np.mean(al <= 5), '%.0f'); num('WithinTen', 100 * np.mean(al <= 10), '%.0f')
 num('LapMed', rows[-1][3]['median'], '%.0f'); num('LapWorst', rows[-1][3]['worst'], '%.0f'); num('LapE', np.median([x['E_ratio'] for x in rows[-1][4]]))
@@ -96,6 +96,10 @@ num('LossTwoFourPi', next(h[3] for h in H2 if h[:3] == ('Pi', 2., 4)), '%.0f'); 
 num('HTwoN', len(H2), '%d'); num('HTwoMax', max(abs(h[3] - h[4]) for h in H2)); num('HTwoMed', np.median([abs(h[3] - h[4]) for h in H2])); sl = [h for h in H2 if h[0] != 'Pi']; num('HTwoServerMax', max(h[3] for h in sl), '%.0f'); num('HTwoServerMin', min(h[3] for h in sl), '%.0f'); num('HTwoPiMax', max(h[3] for h in H2 if h[0] == 'Pi'), '%.0f')
 num('HTwoSlowerCells', sum(h[3] > 0 for h in H2), '%d')
 RES['H2'] = H2
+
+from advice import advice
+z = advice([P + f'grid_{k}.jsonl' for k in ('q4km', 'q40', 'q80', 'llama1b')] + sorted(glob.glob(DATA + '/server/*/*_omp_grid_qb_*.jsonl'))); assert z['best_above'] == 0 and z['formula_worst'] == 0
+num('AdviceN', z['n'], '%d'); num('AdviceBelow', z['best_below'], '%d'); num('AdviceCeil', z['ceil_worst'], '%.0f'); RES['advice'] = {k: float(v) for k, v in z.items()}
 
 # ---------- 3. T = c (H4)
 eq = [x for r in [GRID] + list(RUNS.values()) for x in r['cells'] if defaults(x) and x['c'] == x['T']]
