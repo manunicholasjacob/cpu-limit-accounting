@@ -120,3 +120,5 @@ Result, 28 December 2026, 23:55 UTC, remaining Pi sets:
 - H1 held for prefill, the Q8_0 file and Llama-3.2-1B. In the synthetic program it held for all variants except memory reading (`t64`), which ran faster than predicted (90th percentile 10.8 percent spinning, 14.7 sleeping; the sleeping variant's median is 7.1).
 - Traces on the Pi: the charge stays below 1 / (1 - share of CPU time with part of the team stopped) in all 16 settings.
 - No data: the 1.5B model was killed for lack of memory once locked, and is left out. The first ONNX Runtime sets failed because the module was missing for root, and are run again unchanged.
+
+Result, 29 December 2026, 00:25 UTC, ONNX Runtime on the Pi: H1 held for both networks with spinning and with sleeping threads (median error 1.4, 1.3, 2.7 and 0.8 percent, 90th percentile at most 8.4 percent). The largest miss is 25 percent (MobileNetV2, four spinning threads, half a core), inside the 30 percent that the worst case allows. With sleeping threads that setting is 4 percent faster than predicted.

@@ -73,6 +73,8 @@ num('ArithHi', max(v['H1']['median'] for k, v in FJ.items() if k[1] != 't64')); 
 W = {n: score(P + f + '_q4km.jsonl') for n, f in (('Yield', 'gomp0'), ('Active', 'active'))}
 num('DecodeSleepE', 1e3 * W['Yield']['unlimited']['d|4']['E0'], '%.0f'); num('DecodeSpinE', 1e3 * W['Active']['unlimited']['d|4']['E0'], '%.0f'); num('ActiveOneE', W['Active']['unlimited']['d|1']['E0'] / GRID['unlimited']['d|1']['E0'])
 
+at4 = lambda n: next(x['err'] for x in score(P + f'ort_{n}.jsonl', 'm0')['cells'] if (x['T'], x['c']) == (4, .5)); num('OrtSpinWorst', -at4('spin'), '%.0f'); num('OrtSleepSame', at4('nospin'), '%.0f')
+
 # ---------- 2. threads (H2) on the Pi: speeds at c = 2 and measured against predicted loss
 u = GRID['unlimited']; g = {(x['T'], x['c']): x for x in GRID['cells'] if defaults(x)}
 for T, w in zip((1, 2, 3, 4), ('One', 'Two', 'Three', 'Four')): num('PiFree' + w, u[f'd|{T}']['R0']); num('PiE' + w, 1e3 * u[f'd|{T}']['E0'], '%.0f')
