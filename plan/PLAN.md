@@ -144,3 +144,11 @@ Result, 29 December 2026, 00:59 UTC, H14 and H15 on four servers (Xeon 8573C, Xe
 - H15 held on all four. With 4 threads and 2 cores, sleeping threads are charged 0.95 to 1.01 times E0 and the loss is quota not received; threads that spin forever receive all of the quota and are charged up to 27 times E0, on Arm as on x86.
 - Not registered: sleeping also makes the loss much smaller. At 20/20 ms it is 6 to 13 percent against 47 to 69 percent with the default.
 - The last point is relative to each variant's own prediction. Sleeping threads are slower to begin with: 0.46 to 0.64 of the default speed without a limit and 0.70 to 0.91 of it under two cores at 100/5 ms. They come out ahead only when the period is short or the slice is long (1.1 to 2.6 times the default at 20/20 ms).
+
+Result, 29 December 2026, 01:41 UTC, H14 to H16 on the Pi:
+
+- H14 held: none of 12 cells below the lower side.
+- H15, sleeping: the loss is again quota not received, but the charge does not stay within 10 percent of E0. It falls, to 0.87, 0.82 and 0.83 of E0 at 5/5, 10/20 and 20/20 ms. That half fails on the Pi as worded. H15, never sleeping: held, all of the quota is received and the charge rises up to 3.2 times.
+- H16 (a) failed: back to back, sleeping threads are charged 2.4 percent more per token than the default (161 against 157 ms), in all ten rounds.
+- H16 (b) held for four threads: E0(4) stays within 1.5 percent of its median over ten rounds for all five variants. Between sets run hours apart it moved far more: 157, 184 and 198 ms for the same file and setting. We do not know why. With one thread E0 is not stable when idle helper threads spin (59 or 148 ms, depending on whether the helpers were started).
+- The five paired sets are default-setting tests and are listed in the table. The sets with sleeping, never sleeping and active threads miss the 90th percentile mark (10.7, 11.1, 11.2).

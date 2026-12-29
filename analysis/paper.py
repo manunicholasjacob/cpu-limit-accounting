@@ -34,6 +34,7 @@ h1('pi', pi, 'Q4\\_0', P + 'grid_q40.jsonl')
 for n, l in (('grid_q80', 'Q8\\_0'), ('grid_llama1b', 'Llama-3.2-1B Q4\\_0')):
     if os.path.exists(P + n + '.jsonl') and open(P + n + '.jsonl').read().rstrip().split('\n')[-1].startswith('# end'): h1('pi', pi, l, P + n + '.jsonl')
 for n, l in (('gomp0', 'threads sleep'), ('active', 'threads always spin'), ('pool50', 'own thread pool'), ('pool0', 'own pool, threads sleep')): h1('pi', pi, 'Q4\\_K\\_M, ' + l, P + n + '_q4km.jsonl')
+for n, l in (('default', 'Q4\\_K\\_M'), ('sleep', 'Q4\\_K\\_M, threads sleep'), ('forever', 'Q4\\_K\\_M, threads never sleep'), ('active', 'Q4\\_K\\_M, threads always spin'), ('q40', 'Q4\\_0')): h1('pi', pi, l + ', second set', P + f'paired_{n}.jsonl')
 for n in ('spin', 'nospin'):   # ONNX Runtime: one row per network and way of waiting
     if os.path.exists(P + f'ort_{n}.done'):
         for m, l in (('m0', 'MobileNetV2'), ('m1', 'ResNet-50')): h1('pi', pi, l + (', threads sleep' if n == 'nospin' else ', threads spin'), P + f'ort_{n}.jsonl', m)
@@ -116,6 +117,8 @@ X = np.array([t[3]['T'] * t[3]['slice'] / (t[3]['c'] * t[3]['period']) for t in 
 num('TuneN', len(TU), '%d'); num('TuneRuns', len({t[1] for t in TU}), '%d'); num('LossSmallX', np.median(L[X <= .1001])); num('LossBigX', np.median(L[X >= .999]), '%.0f'); num('LossMax', L.max(), '%.0f'); num('OverBoundTune', (L - B > 3).sum(), '%d'); num('OverBoundMax', (L - B).max())
 allc = [x for r in nl for x in r[4]] + [t[3] for t in TU]
 ex = np.array([-x['err'] - loss_bound(x) for x in allc]); num('BoundN', len(ex), '%d'); num('BoundMiss', (ex > 3).sum(), '%d'); num('BoundMissMax', ex.max()); num('BoundMissOne', (ex > 1).sum(), '%d'); num('BoundInform', sum(loss_bound(x) < 100 for x in allc), '%d'); num('AboveUpper', sum(x['err'] > 3 for x in allc), '%d')
+z = sorted([(-x['err'] - loss_bound(x), x['T']) for x in allc if -x['err'] - loss_bound(x) > 3], reverse=True); assert [q[1] for q in z[:2]] == [1, 1] and z[1][0] > 20 > z[2][0]   # two single threads with spinning helpers
+num('BoundMissRest', len(z) - 2, '%d'); num('BoundMissRestMax', z[2][0])
 RES['bound_misses'] = [(x['T'], x['c'], x['period'], x['slice'], -x['err'], loss_bound(x)) for x in allc if -x['err'] - loss_bound(x) > 3]
 i4 = lambda s: [t[3] for t in TU if t[2] and s in MACH.get(t[1], (' ',))[0] and t[3]['T'] == 4 and t[3]['period'] == 5000 and t[3]['slice'] == 5000]
 for s, w in (('EPYC', 'Amd'), ('Neoverse', 'Arm')):
@@ -172,6 +175,16 @@ for f in [f for i in sorted(MACH) for f in glob.glob(f'{DATA}/server/{i}/out_pai
         assert prev and prev['T'] == d['T']; c = int(d['quota']) / d['period']; g[(d['T'], c, d['period'], d['slice'])].append(100 * (d['n'] / d['wall'] / min(prev['n'] / prev['wall'], c * prev['n'] / prev['usage']) - 1)); prev = None
     for k, v in g.items(): PR.append(-st.median(v) - loss_bound(dict(T=k[0], c=k[1], period=k[2], slice=k[3], J=J)))
 num('PairN', len(PR), '%d'); num('PairMiss', sum(x > 1 for x in PR), '%d'); num('PairMax', max(PR)); num('PairRuns', len(PR) // 12, '%d')
+
+# ---------- 6c. ten rounds back to back (H16)
+def e4(f):
+    g = defaultdict(list)
+    for d in S.load([f]):
+        if d['mode'] == 'd' and d['T'] == 4 and d['quota'] == 'max': g[d['block']].append(1e3 * d['usage'] / d['n'])
+    return [st.median(v) for v in g.values()]
+BB = {n: e4(P + f'paired_{n}.jsonl') for n in ('default', 'sleep', 'forever', 'active', 'q40')}
+num('BackDef', st.median(BB['default']), '%.0f'); num('BackSleep', st.median(BB['sleep']), '%.0f'); num('BackDev', max(abs(100 * (x / st.median(v) - 1)) for v in BB.values() for x in v))
+z = [st.median(e4(P + f + '.jsonl')) for f in ('grid_q4km', 'tune_q4km', 'paired_default')]; num('AcrossLo', min(z), '%.0f'); num('AcrossHi', max(z), '%.0f'); RES['E0_4_sets'] = z
 
 # ---------- 7. neighbour and pinning
 nb, pin, crowd = [], [], []
