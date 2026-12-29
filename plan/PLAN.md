@@ -129,3 +129,11 @@ Eighth change, 29 December 2026, 00:24 UTC, after a referee-style review and a s
 - H14, new data. Set `pair` runs an unlimited cell right before every limited one, so that E0 is as recent as possible. With this baseline, no cell falls more than 1 point below the lower side with s + J. If the misses came from drift on shared servers, this holds.
 - The traces show why the loss looks different on Arm and x86. On the Neoverse servers waiting threads go to sleep (state S) many times per period, and on EPYC they almost never do. libgomp spins for a fixed number of steps, and a step is much shorter on the Arm machines.
 - H15, new data. Only the spinning time decides the form of the loss. At period/slice 5/5, 10/20 and 20/20 ms with 4 threads and 2 cores: with GOMP_SPINCOUNT=0 the charge stays within 10 percent of E0 on every server, x86 included, and the loss is undelivered quota; with GOMP_SPINCOUNT=infinite at least 95 percent of the quota is delivered on every server, Arm included, and the loss is extra charge.
+
+Ninth change, 29 December 2026, 00:26 UTC, after an independent recount of all numbers:
+
+- Table of default settings: six server sets (the quiet half of the neighbour runs) and four Pi sets (sleeping threads, always-spinning threads, own pool twice) were scored but not listed. They are listed now. 23 of 28 sets meet both marks of H1; the five that miss are two Xeon 6975P-C sets of three blocks, the N2 own-pool set, and the Pi with sleeping and with always-spinning threads.
+- Repeated rounds in one file had been counted as one block. They are separate blocks now. This changes the neighbour and pinning numbers.
+- Between sets on the Pi the CPU time per token of the same setting moved (Q4_0, four threads: 183 and 140 ms), and the sets with sleeping and spinning threads were run hours apart. New set `paired`: default, sleep, spin forever, OMP_WAIT_POLICY=active and the Q4_0 file, back to back in random order, ten rounds.
+- H16, new data. (a) With four threads and no limit, sleeping threads are charged at least 5 percent less per token than with the default. (b) For each variant, E0(4) of the ten rounds stays within 10 percent of its median. If (b) fails, one unlimited run is not enough and the paper has to say how many are.
+- The Pi also runs the sets of H14 (`pair`) and H15 (`spin`).

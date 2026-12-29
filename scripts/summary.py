@@ -8,13 +8,14 @@ DRAWS = 10000
 def load(files):
     rows = []
     for fi, p in enumerate(files):
-        seen = defaultdict(int)
+        seen, rnd = set(), 0   # a repeated id starts a new round of the same cells file
         for l in open(p):
             if not l.startswith('{'): continue
             d = json.loads(l)
             if 'err' in d: raise SystemExit(f'{p}: failed cell {d}')
             b = re.search(r'\.b(\d+)\.', d['id']).group(1)
-            d['block'] = (fi, b); d['c'] = None if d['quota'] == 'max' else int(d['quota']) / d['period']
+            if d['id'] in seen: seen, rnd = set(), rnd + 1
+            seen.add(d['id']); d['block'] = (fi, rnd, b); d['c'] = None if d['quota'] == 'max' else int(d['quota']) / d['period']
             rows.append(d)
     return rows
 
