@@ -75,6 +75,8 @@ for n in ('Spin', 'Sleep'):
     r = FJ[(n, 'i2000')]; q = {(x['T'], x['c']): x for x in r['cells']}
     num('Uneven' + n, r['unlimited']['i2000|4']['E0'] / r['unlimited']['i2000|1']['E0'], '%.2f'); num('UnevenR' + n, 100 * (q[(4, 2.)]['R'] / q[(2, 2.)]['R'] - 1), '%.0f')
 at = lambda n: next(x['R'] for x in FJ[(n, 'i2000')]['cells'] if (x['T'], x['c']) == (4, 2.)); num('UnevenGain', 100 * (at('Sleep') / at('Spin') - 1), '%.0f')
+def naive(f, m): q = score(P + f + '.jsonl', m); return st.median(abs(100 * (x['R'] / (q['unlimited'][f"{m}|{x['T']}"]['R0'] * x['c'] / x['T']) - 1)) for x in under(q))   # speed taken as R0 * c / T
+num('NaiveUneven', naive('fj_gomp0', 'i2000'), '%.0f'); num('NaiveMobile', naive('ort_nospin', 'm0'), '%.0f'); num('NaiveText', naive('grid_q4km', 'd')); num('RuleUneven', FJ[('Sleep', 'i2000')]['H1']['median'], '%.2f'); num('RuleMobile', score(P + 'ort_nospin.jsonl', 'm0')['H1']['median'])
 RES['fj'] = {' '.join(k): [v['H1']['median'], v['H1']['p90'], v['H1']['worst']] for k, v in FJ.items()}
 num('ArithHi', max(v['H1']['median'] for k, v in FJ.items() if k[1] != 't64')); num('ArithWorst', max(v['H1']['worst'] for k, v in FJ.items() if k[1] != 't64')); num('ArithFast', max(x['err'] for (n, m), v in FJ.items() if m != 't64' for x in v['cells'] if x['c'] < x['T'])); num('StreamLo', min(FJ[(n, 't64')]['H1']['median'] for n in ('Spin', 'Sleep'))); num('StreamHi', max(FJ[(n, 't64')]['H1']['median'] for n in ('Spin', 'Sleep'))); num('StreamFast', max(x['err'] for n in ('Spin', 'Sleep') for x in FJ[(n, 't64')]['cells'] if x['c'] < x['T']), '%.0f')
 W = {n: score(P + f + '_q4km.jsonl') for n, f in (('Yield', 'gomp0'), ('Active', 'active'))}
@@ -100,7 +102,7 @@ RES['H2'] = H2
 
 from advice import advice
 z = advice([P + f'grid_{k}.jsonl' for k in ('q4km', 'q40', 'q80', 'llama1b')] + sorted(glob.glob(DATA + '/server/*/*_omp_grid_qb_*.jsonl'))); assert z['best_above'] == 0 and z['formula_worst'] == 0
-num('AdviceN', z['n'], '%d'); num('AdviceBelow', z['best_below'], '%d'); num('AdviceCeil', z['ceil_worst'], '%.0f'); RES['advice'] = {k: float(v) for k, v in z.items()}
+assert z['measured_right'] == z['measured_n']; num('AdviceMeas', z['measured_n'], '%d'); num('AdviceN', z['n'], '%d'); num('AdviceBelow', z['best_below'], '%d'); num('AdviceCeil', z['ceil_worst'], '%.0f'); RES['advice'] = {k: float(v) for k, v in z.items()}
 
 # ---------- 3. T = c (H4)
 eq = [x for r in [GRID] + list(RUNS.values()) for x in r['cells'] if defaults(x) and x['c'] == x['T']]
@@ -118,7 +120,7 @@ num('TuneN', len(TU), '%d'); num('TuneRuns', len({t[1] for t in TU}), '%d'); num
 allc = [x for r in nl for x in r[4]] + [t[3] for t in TU]
 ex = np.array([-x['err'] - loss_bound(x) for x in allc]); num('BoundN', len(ex), '%d'); num('BoundMiss', (ex > 3).sum(), '%d'); num('BoundMissMax', ex.max()); num('BoundMissOne', (ex > 1).sum(), '%d'); num('BoundInform', sum(loss_bound(x) < 100 for x in allc), '%d'); num('AboveUpper', sum(x['err'] > 3 for x in allc), '%d')
 z = sorted([(-x['err'] - loss_bound(x), x['T']) for x in allc if -x['err'] - loss_bound(x) > 3], reverse=True); assert [q[1] for q in z[:2]] == [1, 1] and z[1][0] > 20 > z[2][0]   # two single threads with spinning helpers
-num('BoundMissRest', len(z) - 2, '%d'); num('BoundMissRestMax', z[2][0])
+num('BoundMissRest', len(z) - 2, '%d'); num('BoundMissNoTick', sum(-x['err'] - loss_bound(dict(x, J=0)) > 3 for x in allc), '%d'); num('BoundMissRestMax', z[2][0])
 RES['bound_misses'] = [(x['T'], x['c'], x['period'], x['slice'], -x['err'], loss_bound(x)) for x in allc if -x['err'] - loss_bound(x) > 3]
 i4 = lambda s: [t[3] for t in TU if t[2] and s in MACH.get(t[1], (' ',))[0] and t[3]['T'] == 4 and t[3]['period'] == 5000 and t[3]['slice'] == 5000]
 for s, w in (('EPYC', 'Amd'), ('Neoverse', 'Arm')):
@@ -157,7 +159,7 @@ nm = {i: MACH[i][0] if i in MACH else i for i, _ in SP}; at = lambda i, w, p, s:
 with open(OUT + '/tab_spin.tex', 'w', newline='\n') as f:
     for i in sorted(nm, key=lambda k: (nm[k] == pi, nm[k])):
         f.write(nm[i])
-        for w in ('spindefault', 'spin0', 'spininfinite'): x = at(i, w, 20000, 20000); f.write(' & %.2f & %.2f & %.0f' % (x['E_ratio'], x['D'], max(0, -x['err'])))
+        for w in ('spindefault', 'spin0', 'spininfinite'): x = at(i, w, 20000, 20000); f.write(' & %.2f & %.2f & %s' % (x['E_ratio'], x['D'], ('%.0f' % -x['err']).replace('-', '$-$')))
         f.write(' \\\\\n')
 sp = lambda w, ps: [at(i, w, *q) for i in nm for q in ps]; short = ((5000, 5000), (10000, 20000), (20000, 20000))
 z = sp('spin0', short); num('SleepELo', min(x['E_ratio'] for x in z), '%.2f'); num('SleepEHi', max(x['E_ratio'] for x in z), '%.2f')
@@ -184,7 +186,7 @@ def e4(f):
     return [st.median(v) for v in g.values()]
 BB = {n: e4(P + f'paired_{n}.jsonl') for n in ('default', 'sleep', 'forever', 'active', 'q40')}
 num('BackDef', st.median(BB['default']), '%.0f'); num('BackSleep', st.median(BB['sleep']), '%.0f'); num('BackDev', max(abs(100 * (x / st.median(v) - 1)) for v in BB.values() for x in v))
-z = [st.median(e4(P + f + '.jsonl')) for f in ('grid_q4km', 'tune_q4km', 'paired_default')]; num('AcrossLo', min(z), '%.0f'); num('AcrossHi', max(z), '%.0f'); RES['E0_4_sets'] = z
+z = [st.median(e4(P + f + '.jsonl')) for f in ('grid_q4km', 'tune_q4km', 'paired_default')]; num('BackLoss', 100 * (1 - (lambda q: q[(4, 2.)] / q[(2, 2.)])({(x['T'], x['c']): x['R'] for x in score(P + 'paired_default.jsonl')['cells']})), '%.0f'); num('AcrossLo', min(z), '%.0f'); num('AcrossHi', max(z), '%.0f'); RES['E0_4_sets'] = z
 
 # ---------- 7. neighbour and pinning
 nb, pin, crowd = [], [], []
